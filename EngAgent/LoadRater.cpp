@@ -409,7 +409,7 @@ void xbrLoadRater::ShearRating(PierIDType pierID, pgsTypes::Stage stage, const s
    }
 }
 
-void xbrLoadRater::ComputeMBE4LongitudinalRating(PierIDType pierID, xbrTypes::Stage stage, const xbrPointOfInterest& poi,
+void xbrLoadRater::ComputeMBE4LongitudinalRating(PierIDType pierID, pgsTypes::Stage stage, const xbrPointOfInterest& poi,
    pgsTypes::LoadRatingType ratingType, VehicleIndexType vehicleIdx, xbrShearRatingArtifact* artifact)
 {
    GET_IFACE2(GetBroker(),IXBRProject, project);
@@ -453,7 +453,7 @@ void xbrLoadRater::ComputeMBE4LongitudinalRating(PierIDType pierID, xbrTypes::St
       for (IndexType row = 0; row < count; ++row)
       {
          Float64 depth, area, development;
-         moment.rcBeam->GetRebarLayer(row, &depth, &area, &development);
+         moment.rcBeam->GetRebarLayer(row, &depth, &area, &Es, &fy, &development);
          // The negative-moment capacity model is inverted. Its bottom half
          // is the appropriate tension tie for that sign of bending.
          if (height * 0.5 <= depth) tie[sign] += area * development * fy;
