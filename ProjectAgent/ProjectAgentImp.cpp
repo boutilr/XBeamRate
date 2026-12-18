@@ -2892,6 +2892,14 @@ bool CProjectAgentImp::RateForShear(pgsTypes::LoadRatingType ratingType) const
    }
 }
 
+bool CProjectAgentImp::UseConcurrentRatingForces() const
+{
+   // Standalone XBRate has no Load Rating Criteria library.
+   if (IsStandAlone()) return WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition();
+   GET_IFACE(IRatingSpecification, pRatingSpec);
+   return pRatingSpec->UseConcurrentRatingForces();
+}
+
 bool CProjectAgentImp::UseReducedDemandK() const
 {
    if (IsStandAlone()) return false;

@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // XBeamRate - Cross Beam Load Rating
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -64,6 +64,11 @@ rptChapter* CLoadRatingDetailsChapterBuilder::Build(const std::shared_ptr<const 
    GET_IFACE2(pBroker,IXBRArtifact,pArtifact);
    GET_IFACE2(pBroker,IXBRRatingSpecification,pRatingSpec);
    GET_IFACE2(pBroker,IXBRProject,pProject);
+
+   auto* forcePolicy = new rptParagraph;
+   *pChapter << forcePolicy;
+   *forcePolicy << _T("Shear rating force effects: ")
+      << (pRatingSpec->UseConcurrentRatingForces() ? _T("Concurrent") : _T("Extreme-effect combinations")) << rptNewLine;
 
    if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition())
    {
@@ -539,13 +544,14 @@ void CLoadRatingDetailsChapterBuilder::ShearRatingDetails(rptChapter* pChapter,s
 
       row++;
    } // next poi
-   if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition())
+   if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition() ||
+       pSpec->UseConcurrentRatingForces())
    {
       rptParagraph* explanation = new rptParagraph;
       *pChapter << explanation;
-      *explanation << _T("MBE 4 longitudinal shear ratings use concurrent forces and scaled truck loads. Vertical shear retains the fixed beta = 2 and theta = 45 degree method. ")
+      *explanation << _T("Longitudinal shear ratings use the selected force-effects method and scaled truck loads. Vertical shear retains the fixed beta = 2 and theta = 45 degree method. ")
          << _T("The RF in the shear table is the smaller of the vertical and longitudinal reinforcement ratings below.") << rptNewLine;
-      rptRcTable* detail = rptStyleManager::CreateDefaultTable(6, _T("MBE 4 shear rating components"));
+      rptRcTable* detail = rptStyleManager::CreateDefaultTable(6, _T("Shear rating components"));
       *explanation << detail;
       (*detail)(0,0) << _T("Location");
       (*detail)(0,1) << _T("Vertical vehicle");

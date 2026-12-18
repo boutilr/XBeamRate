@@ -255,6 +255,7 @@ public:
    void CheckYieldStressLimit(bool bCheckYieldStress) override;
    bool CheckYieldStressLimit() const override;
    bool UseReducedDemandK() const override;
+   bool UseConcurrentRatingForces() const override;
 
    // returns fraction of yield stress that reinforcement can be stressed to during
    // a permit load rating evaluation MBE 6A.5.4.2.2b

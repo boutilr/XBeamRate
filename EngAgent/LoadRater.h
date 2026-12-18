@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // XBeamRate - Cross Beam Load Rating
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -38,7 +38,7 @@ protected:
 
    void MomentRating(PierIDType pierID,pgsTypes::Stage stage,pgsTypes::LoadRatingType ratingType,VehicleIndexType vehicleIdx,xbrRatingArtifact& ratingArtifact);
    void ShearRating(PierIDType pierID, pgsTypes::Stage stage, const std::vector<xbrPointOfInterest>& vPoi,pgsTypes::LoadRatingType ratingType,VehicleIndexType vehicleIdx,xbrRatingArtifact& ratingArtifact);
-   void ComputeMBE4LongitudinalRating(PierIDType pierID, pgsTypes::Stage stage, const xbrPointOfInterest& poi,
+   void ComputeLongitudinalRating(PierIDType pierID, pgsTypes::Stage stage, const xbrPointOfInterest& poi,
       pgsTypes::LoadRatingType ratingType, VehicleIndexType truck, xbrShearRatingArtifact* artifact);
    void CheckReinforcementYielding(PierIDType pierID, pgsTypes::Stage stage,pgsTypes::LoadRatingType ratingType,VehicleIndexType vehicleIdx,xbrRatingArtifact& ratingArtifact);
 

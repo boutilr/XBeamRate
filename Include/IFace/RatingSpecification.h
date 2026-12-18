@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // XBeamRate - Cross Beam Load Rating
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -41,6 +41,8 @@ class IXBRRatingSpecification
 public:
    // Optional MBE C6A.5.6 allowance authorized by the host's rating criteria.
    virtual bool UseReducedDemandK() const = 0;
+   // Independent of the MBE edition; hosted XBRate inherits this criteria policy.
+   virtual bool UseConcurrentRatingForces() const = 0;
    virtual bool IsRatingEnabled(pgsTypes::LoadRatingType ratingType) const = 0;
    virtual void EnableRating(pgsTypes::LoadRatingType ratingType,bool bEnable) = 0;
 

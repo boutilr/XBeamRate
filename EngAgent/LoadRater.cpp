@@ -1,6 +1,6 @@
 ///////////////////////////////////////////////////////////////////////
 // XBeamRate - Cross Beam Load Rating
-// Copyright © 1999-2026  Washington State Department of Transportation
+// Copyright Â© 1999-2026  Washington State Department of Transportation
 //                        Bridge and Structures Office
 //
 // This program is free software; you can redistribute it and/or modify
@@ -24,6 +24,7 @@
 #include <LRFD/Shear.h>
 #include <LRFD/RatingSolver.h>
 #include <LRFD/MBERating.h>
+#include <PgsExt/RatingForceCombinations.h>
 #include "EngAgent.h"
 #include "LoadRater.h"
 #include <IFace\Project.h>
@@ -402,14 +403,15 @@ void xbrLoadRater::ShearRating(PierIDType pierID, pgsTypes::Stage stage, const s
       shearArtifact.SetLiveLoadShear(LLIM);
       shearArtifact.SetLiveLoadConfigurationIndex(llConfigIdx);
 
-      if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition())
-         ComputeMBE4LongitudinalRating(pierID, stage, poi, ratingType, vehicleIdx, &shearArtifact);
+      if (WBFL::LRFD::MBEManager::Edition::FourthEdition2026 <= WBFL::LRFD::MBEManager::GetEdition() ||
+          pSpec->UseConcurrentRatingForces())
+         ComputeLongitudinalRating(pierID, stage, poi, ratingType, vehicleIdx, &shearArtifact);
 
       ratingArtifact.AddArtifact(poi,shearArtifact);
    }
 }
 
-void xbrLoadRater::ComputeMBE4LongitudinalRating(PierIDType pierID, pgsTypes::Stage stage, const xbrPointOfInterest& poi,
+void xbrLoadRater::ComputeLongitudinalRating(PierIDType pierID, pgsTypes::Stage stage, const xbrPointOfInterest& poi,
    pgsTypes::LoadRatingType ratingType, VehicleIndexType vehicleIdx, xbrShearRatingArtifact* artifact)
 {
    GET_IFACE2(GetBroker(),IXBRProject, project);
@@ -478,44 +480,76 @@ void xbrLoadRater::ComputeMBE4LongitudinalRating(PierIDType pierID, pgsTypes::St
       for (VehicleIndexType truck = first; truck < last; ++truck)
       {
          Float64 gLL = project->GetLiveLoadFactor(pierID, ls, truck);
+         struct LoadCase
+         {
+            IndexType Config, Lane;
+            xbrRatingForceState Permit, Legal;
+         };
+         std::vector<LoadCase> loads;
          for (IndexType config = 0; config < count; ++config)
          {
             IndexType lanes = placements->GetLoadedLaneCount(pierID, config);
             if (!adjacent && IsPermitRatingType(ratingType) && lanes != 1) continue;
             for (IndexType lane = 0; lane < (adjacent ? lanes : 1); ++lane)
             {
-               xbrRatingForceState permit, legal;
-               results->GetRatingLiveForces(pierID, ratingType, truck, config, lane, poi, right, &permit, &legal);
-               auto reserve = [&](Float64 rf) {
-                  // Retain WSDOT BDM's effective permit-minus-legal loading;
-                  // AASHTO cases have no legal component here.
-                  Float64 m = dead.Moment + rf * gLL * (permit.Moment - legal.Moment);
-                  Float64 n = dead.Axial + rf * gLL * (permit.Axial - legal.Axial);
-                  Float64 v = dead.Shear + rf * gLL * (permit.Shear - legal.Shear);
-                  int sign = m < 0 ? 1 : 0;
-                  Float64 demand = WBFL::LRFD::Shear::LongitudinalShearDemand(m, n, v, resistance.dv,
-                     phiM[sign], n < 0 ? 0.75 : 1.0, resistance.phi, 0.0, resistance.Vs, resistance.theta);
-                  return modifier * tie[sign] - demand;
-               };
-               std::vector<Float64> transitions;
-               if (gLL * (permit.Moment - legal.Moment) != 0)
-                  transitions.push_back(-dead.Moment / (gLL * (permit.Moment - legal.Moment)));
-               if (gLL * (permit.Axial - legal.Axial) != 0)
-                  transitions.push_back(-dead.Axial / (gLL * (permit.Axial - legal.Axial)));
-               if (gLL * (permit.Shear - legal.Shear) != 0)
-                  transitions.push_back(-dead.Shear / (gLL * (permit.Shear - legal.Shear)));
-               Float64 rf = WBFL::LRFD::RatingSolver::Solve(reserve, transitions, longRF);
-               if (firstLongitudinal || rf < longRF)
-               {
-                  firstLongitudinal = false;
-                  longRF = rf;
-                  artifact->SetLongitudinalVehicle(truck, project->GetLiveLoadName(pierID, ratingType, truck),
-                     project->GetVehicleWeight(pierID, ratingType, truck));
-                  Float64 m = dead.Moment + gLL * (permit.Moment - legal.Moment);
-                  int sign = m < 0 ? 1 : 0;
-                  Float64 capacity = modifier * tie[sign];
-                  artifact->SetLongitudinalDetails(capacity, capacity - reserve(1.0), config, lane, permit.Shear, legal.Shear);
-               }
+               LoadCase load{ config, lane, {}, {} };
+               results->GetRatingLiveForces(pierID, ratingType, truck, config, lane, poi, right, &load.Permit, &load.Legal);
+               loads.push_back(load);
+            }
+         }
+         if (!spec->UseConcurrentRatingForces())
+         {
+            std::vector<LoadCase> extremes;
+            for (const auto& indices : PGS::Rating::ExtremeForceCombinations(loads, [](const LoadCase& load) {
+               xbrRatingForceState state;
+               state.Moment = load.Permit.Moment - load.Legal.Moment;
+               state.Axial = load.Permit.Axial - load.Legal.Axial;
+               state.Shear = load.Permit.Shear - load.Legal.Shear;
+               return state;
+            }))
+            {
+               auto load = loads[indices[2]];
+               load.Permit.Moment = loads[indices[0]].Permit.Moment;
+               load.Legal.Moment = loads[indices[0]].Legal.Moment;
+               load.Permit.Axial = loads[indices[1]].Permit.Axial;
+               load.Legal.Axial = loads[indices[1]].Legal.Axial;
+               extremes.push_back(load);
+            }
+            loads = std::move(extremes);
+         }
+         for (const auto& load : loads)
+         {
+            const auto& permit = load.Permit;
+            const auto& legal = load.Legal;
+            auto reserve = [&](Float64 rf) {
+               // Retain WSDOT BDM's effective permit-minus-legal loading;
+               // AASHTO cases have no legal component here.
+               Float64 m = dead.Moment + rf * gLL * (permit.Moment - legal.Moment);
+               Float64 n = dead.Axial + rf * gLL * (permit.Axial - legal.Axial);
+               Float64 v = dead.Shear + rf * gLL * (permit.Shear - legal.Shear);
+               int sign = m < 0 ? 1 : 0;
+               Float64 demand = WBFL::LRFD::Shear::LongitudinalShearDemand(m, n, v, resistance.dv,
+                  phiM[sign], n < 0 ? 0.75 : 1.0, resistance.phi, 0.0, resistance.Vs, resistance.theta);
+               return modifier * tie[sign] - demand;
+            };
+            std::vector<Float64> transitions;
+            if (gLL * (permit.Moment - legal.Moment) != 0)
+               transitions.push_back(-dead.Moment / (gLL * (permit.Moment - legal.Moment)));
+            if (gLL * (permit.Axial - legal.Axial) != 0)
+               transitions.push_back(-dead.Axial / (gLL * (permit.Axial - legal.Axial)));
+            if (gLL * (permit.Shear - legal.Shear) != 0)
+               transitions.push_back(-dead.Shear / (gLL * (permit.Shear - legal.Shear)));
+            Float64 rf = WBFL::LRFD::RatingSolver::Solve(reserve, transitions, longRF);
+            if (firstLongitudinal || rf < longRF)
+            {
+               firstLongitudinal = false;
+               longRF = rf;
+               artifact->SetLongitudinalVehicle(truck, project->GetLiveLoadName(pierID, ratingType, truck),
+                  project->GetVehicleWeight(pierID, ratingType, truck));
+               Float64 m = dead.Moment + gLL * (permit.Moment - legal.Moment);
+               int sign = m < 0 ? 1 : 0;
+               Float64 capacity = modifier * tie[sign];
+               artifact->SetLongitudinalDetails(capacity, capacity - reserve(1.0), load.Config, load.Lane, permit.Shear, legal.Shear);
             }
          }
       }

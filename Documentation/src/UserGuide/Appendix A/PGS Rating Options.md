@@ -14,3 +14,6 @@ Analysis Locations for Negative Moment over Columns | By default, XBRate will pe
 > NOTE: See Load Rating Options, @ref appendix_a_load_rating_options_analysis tab, for additional information on live load step size and number of lanes.
 
 For MBE Fourth Edition AASHTO flexural ratings, the reduced-demand K allowance (C6A.5.6) is controlled by the selected Load Rating Criteria in PGSuper/PGSplice. There is no separate checkbox on the XBeam tab. Editing the host criteria updates the choice used by hosted XBRate. WSDOT permit/emergency methods retain their existing behavior; the allowance does not select or modify those methods. XBRate retains fixed beta/theta vertical shear and does not use the girder-specific uncracked MCFT or prestress size-effect allowances.
+
+
+The **Shear rating force effects** choice in the host Load Rating Criteria selects concurrent force effects or the previous independent extreme-effect combinations. It is available with earlier MBE editions as well as Fourth Edition. The longitudinal tie check uses the selected combinations; vertical shear continues to use the fixed shear parameters. Standalone XBRate retains its existing edition-based behavior because it has no Load Rating Criteria library.
